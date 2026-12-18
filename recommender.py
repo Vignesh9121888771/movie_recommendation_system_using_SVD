@@ -45,3 +45,25 @@ class SVDRecommender:
         sims[item] = -np.inf
         best = np.argsort(sims)[::-1][:n]
         return [(int(j), float(sims[j])) for j in best]
+
+    def fold_in(self, my_ratings, k, n=10, min_ratings=0, titles=None):
+        """Recommend for a NEW user who is not in the matrix.
+
+        my_ratings: {movie index: rating}. Same recipe as fit(): fill gaps with
+        the movie average, subtract this user's average, then project the row onto
+        the k taste directions (a V_k) and map back (a V_k V_k^T) before adding the
+        average again.
+        """
+        k = self._k(k)
+        row = self.item_mean.copy()
+        for j, r in my_ratings.items():
+            row[j] = r
+        mu = row.mean()
+        a = row - mu
+        coords = a @ self.Vt[:k].T          # position of the user in taste space
+        scores = np.clip(coords @ self.Vt[:k] + mu, 1, 5)
+        for j in my_ratings:
+            scores[j] = -np.inf             # never re-recommend a rated movie
+        scores[self.counts < min_ratings] = -np.inf
+        best = [j for j in np.argsort(scores)[::-1][:n] if np.isfinite(scores[j])]
+        return [(int(j), titles[j] if titles else str(j), float(scores[j])) for j in best]

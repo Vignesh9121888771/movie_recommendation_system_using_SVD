@@ -68,3 +68,16 @@ def test_gaussian_elimination():
 def test_min_ratings_filter():
     recs = model.recommend(0, 3, n=10, min_ratings=30)
     assert recs and all(model.counts[j] >= 30 for j, _, _ in recs)
+
+
+def test_fold_in_new_user():
+    mine = {int(j): float(R[0, j]) for j in np.where(model.seen[0])[0]}
+    recs = model.fold_in(mine, 3, n=10, titles=titles)
+    assert len(recs) == 10
+    assert not set(mine) & {r[0] for r in recs}
+    assert all(1 <= r[2] <= 5 for r in recs)
+    # a user folded in with an existing user's ratings gets similar scores to that user
+    ref = model.predict_matrix(3)[0]
+    got = np.array([ref[r[0]] for r in recs])
+    assert np.mean(got) > np.mean(ref[~model.seen[0]])
+
